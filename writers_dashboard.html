@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Writers Performance Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f7f6f2;
+    --surface: #ffffff;
+    --surface2: #f0ede6;
+    --border: #e4e0d8;
+    --ink: #1a1814;
+    --ink2: #5a5650;
+    --ink3: #9a9590;
+    --accent: #2d6a4f;
+    --accent2: #52b788;
+    --accent-light: #d8f3dc;
+    --warn: #e76f51;
+    --warn-light: #fde8e1;
+    --gold: #c9a84c;
+    --gold-light: #fdf3dc;
+    --blue: #2d6a8f;
+    --blue-light: #d8edf3;
+    --radius: 14px;
+    --shadow: 0 2px 16px rgba(26,24,20,0.07);
+    --shadow-lg: 0 8px 40px rgba(26,24,20,0.12);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  /* HEADER */
+  .header {
+    background: var(--ink);
+    color: white;
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: var(--shadow-lg);
+  }
+  .header-left h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 22px;
+    font-weight: 400;
+    letter-spacing: -0.3px;
+  }
+  .header-left p { font-size: 12px; color: #9a9590; margin-top: 2px; }
+  .refresh-btn {
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: white;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    display: flex; align-items: center; gap: 6px;
+    transition: all 0.2s;
+  }
+  .refresh-btn:hover { background: rgba(255,255,255,0.18); }
+  .refresh-btn.spinning svg { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* TABS */
+  .tabs {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    display: flex;
+    gap: 4px;
+  }
+  .tab-btn {
+    padding: 14px 20px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink3);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all 0.2s;
+  }
+  .tab-btn:hover { color: var(--ink); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* MAIN */
+  .main { padding: 28px 32px; max-width: 1400px; margin: 0 auto; }
+
+  /* LOADING */
+  .loading-overlay {
+    position: fixed; inset: 0;
+    background: rgba(247,246,242,0.92);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 999; gap: 16px;
+  }
+  .loading-overlay.hidden { display: none; }
+  .spinner {
+    width: 40px; height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  .loading-overlay p { color: var(--ink2); font-size: 14px; }
+
+  /* FILTER BAR */
+  .filter-bar {
+    display: flex; gap: 12px; align-items: center;
+    margin-bottom: 24px; flex-wrap: wrap;
+  }
+  .filter-bar label { font-size: 12px; font-weight: 600; color: var(--ink3); text-transform: uppercase; letter-spacing: 0.5px; }
+  select, .filter-select {
+    padding: 8px 32px 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    color: var(--ink);
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239a9590' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    transition: border-color 0.2s;
+  }
+  select:focus { outline: none; border-color: var(--accent); }
+
+  .filter-group { display: flex; flex-direction: column; gap: 4px; }
+
+  /* SECTION TITLE */
+  .section-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--ink);
+    margin-bottom: 20px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-title span { font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; color: var(--ink3); background: var(--surface2); padding: 3px 10px; border-radius: 20px; }
+
+  /* METRICS GRID */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    transition: transform 0.2s, box-shadow 0.2s;
+    animation: fadeUp 0.4s ease both;
+  }
+  .metric-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .metric-card:nth-child(1) { animation-delay: 0.05s; }
+  .metric-card:nth-child(2) { animation-delay: 0.1s; }
+  .metric-card:nth-child(3) { animation-delay: 0.15s; }
+  .metric-card:nth-child(4) { animation-delay: 0.2s; }
+  .metric-card:nth-child(5) { animation-delay: 0.25s; }
+  .metric-card:nth-child(6) { animation-delay: 0.3s; }
+
+  .metric-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; color: var(--ink3); margin-bottom: 10px; }
+  .metric-value { font-family: 'DM Serif Display', serif; font-size: 32px; color: var(--ink); line-height: 1; }
+  .metric-sub { font-size: 12px; color: var(--ink3); margin-top: 6px; }
+  .metric-icon { font-size: 20px; margin-bottom: 8px; }
+
+  .metric-card.green { border-top: 3px solid var(--accent2); }
+  .metric-card.orange { border-top: 3px solid var(--warn); }
+  .metric-card.gold { border-top: 3px solid var(--gold); }
+  .metric-card.blue { border-top: 3px solid var(--blue); }
+
+  /* CHARTS GRID */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 28px;
+  }
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    animation: fadeUp 0.5s ease both;
+  }
+  .chart-card.full { grid-column: 1 / -1; }
+  .chart-title { font-size: 13px; font-weight: 600; color: var(--ink2); margin-bottom: 16px; }
+  .chart-container { position: relative; height: 220px; }
+
+  /* WRITER PROFILE */
+  .writer-profile { animation: fadeUp 0.3s ease; }
+  .profile-header {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 20px;
+    display: flex; align-items: center; gap: 20px;
+    box-shadow: var(--shadow);
+  }
+  .avatar {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: white;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Serif Display', serif;
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+  .profile-info h2 { font-family: 'DM Serif Display', serif; font-size: 22px; font-weight: 400; }
+  .profile-info p { font-size: 13px; color: var(--ink3); margin-top: 3px; }
+
+  .writer-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 20px; }
+
+  /* TASKS TABLE */
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    margin-bottom: 20px;
+  }
+  .table-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .table-header h3 { font-size: 14px; font-weight: 600; }
+  .table-count { font-size: 12px; color: var(--ink3); background: var(--surface2); padding: 3px 10px; border-radius: 20px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: var(--surface2); padding: 10px 16px; text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--ink3); white-space: nowrap; }
+  td { padding: 11px 16px; border-bottom: 1px solid var(--border); color: var(--ink); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+
+  .status-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 600; text-transform: capitalize;
+  }
+  .status-badge.done { background: var(--accent-light); color: var(--accent); }
+  .status-badge.pending { background: var(--warn-light); color: var(--warn); }
+
+  .doc-link { color: var(--blue); text-decoration: none; font-size: 12px; }
+  .doc-link:hover { text-decoration: underline; }
+
+  /* GOALS SECTION */
+  .goals-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-bottom: 20px; }
+  .goal-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    box-shadow: var(--shadow);
+    animation: fadeUp 0.4s ease both;
+  }
+  .goal-week { font-size: 11px; font-weight: 600; color: var(--ink3); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+  .goal-name { font-family: 'DM Serif Display', serif; font-size: 17px; margin-bottom: 4px; }
+  .goal-category { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 20px; margin-bottom: 12px; }
+  .cat-clarity { background: var(--blue-light); color: var(--blue); }
+  .cat-style { background: var(--gold-light); color: var(--gold); }
+  .cat-tone { background: var(--accent-light); color: var(--accent); }
+  .cat-wordchoice { background: var(--warn-light); color: var(--warn); }
+  .cat-other { background: var(--surface2); color: var(--ink2); }
+
+  .goal-status { display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; margin-bottom: 14px; }
+  .goal-status.completed { background: var(--accent-light); color: var(--accent); }
+  .goal-status.inprogress { background: var(--gold-light); color: var(--gold); }
+  .goal-status.notstarted { background: var(--warn-light); color: var(--warn); }
+
+  .goal-section-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--ink3); margin-bottom: 4px; }
+  .goal-section-text { font-size: 13px; color: var(--ink2); line-height: 1.5; margin-bottom: 12px; padding: 8px 12px; background: var(--surface2); border-radius: 8px; }
+
+  /* NO DATA */
+  .no-data {
+    text-align: center; padding: 48px 24px;
+    color: var(--ink3);
+  }
+  .no-data .icon { font-size: 36px; margin-bottom: 12px; }
+  .no-data p { font-size: 14px; }
+
+  /* ERROR */
+  .error-banner {
+    background: var(--warn-light);
+    border: 1px solid #f4a291;
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 13px;
+    color: var(--warn);
+    margin-bottom: 20px;
+    display: none;
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    .charts-grid { grid-template-columns: 1fr; }
+    .main { padding: 20px 16px; }
+    .header { padding: 16px; }
+    .tabs { padding: 0 16px; overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <p id="loadingText">Fetching live data from Google Sheets…</p>
+</div>
+
+<header class="header">
+  <div class="header-left">
+    <h1>Writers Performance Dashboard</h1>
+    <p id="lastUpdated">Loading data…</p>
+  </div>
+  <button class="refresh-btn" id="refreshBtn" onclick="loadAllData()">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+    Refresh
+  </button>
+</header>
+
+<nav class="tabs">
+  <button class="tab-btn active" onclick="switchTab('overview', this)">Overview</button>
+  <button class="tab-btn" onclick="switchTab('writer', this)">Writer Report</button>
+</nav>
+
+<main class="main">
+  <div class="error-banner" id="errorBanner"></div>
+
+  <!-- OVERVIEW TAB -->
+  <div id="tab-overview">
+    <div class="filter-bar">
+      <div class="filter-group">
+        <label>Time Period</label>
+        <select id="overviewPeriod" onchange="renderOverview()">
+          <option value="all">All Time</option>
+          <option value="week">This Week</option>
+          <option value="month">This Month</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Specific Month</label>
+        <select id="overviewMonth" onchange="renderOverview()">
+          <option value="">— Select Month —</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-title">Team Overview <span id="overviewPeriodLabel">All Time</span></div>
+
+    <div class="metrics-grid" id="overviewMetrics"></div>
+
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title">📊 Writer Performance Comparison — Word Count</div>
+        <div class="chart-container"><canvas id="comparisonChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">✅ Tasks Completed per Writer</div>
+        <div class="chart-container"><canvas id="tasksChart"></canvas></div>
+      </div>
+      <div class="chart-card full">
+        <div class="chart-title">📉 Avg Plagiarism % & AI % by Writer</div>
+        <div class="chart-container"><canvas id="qualityChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WRITER TAB -->
+  <div id="tab-writer" style="display:none">
+    <div class="filter-bar">
+      <div class="filter-group">
+        <label>Writer</label>
+        <select id="writerSelect" onchange="renderWriter()">
+          <option value="">— Select Writer —</option>
+          <option>Asma</option>
+          <option>Sana</option>
+          <option>Zunaira</option>
+          <option>Ahsan</option>
+          <option>Awais</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Time Period</label>
+        <select id="writerPeriod" onchange="renderWriter()">
+          <option value="all">All Time</option>
+          <option value="week">This Week</option>
+          <option value="month">This Month</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Specific Month</label>
+        <select id="writerMonth" onchange="renderWriter()">
+          <option value="">— Select Month —</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="writerContent">
+      <div class="no-data">
+        <div class="icon">👆</div>
+        <p>Select a writer to view their report</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const SHEET_ID = '1yILHBYEaZN72cEF11dSBWY1O9Io3VqMeT9xF46i_eRI';
+const WRITERS = ['Asma', 'Sana', 'Zunaira', 'Ahsan', 'Awais'];
+const DONE_STATUSES = ['written', 'edited', 'completed', 'revised'];
+
+let allData = {}; // { WriterName: { tasks: [], goals: [] } }
+let compChart, tasksChartObj, qualityChartObj;
+
+function csvUrl(tab) {
+  return `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tab)}`;
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split('\n');
+  if (lines.length < 2) return [];
+  const headers = lines[0].split(',').map(h => h.replace(/^"|"$/g, '').trim());
+  return lines.slice(1).map(line => {
+    const vals = [];
+    let cur = '', inQ = false;
+    for (let c of line) {
+      if (c === '"') inQ = !inQ;
+      else if (c === ',' && !inQ) { vals.push(cur.trim()); cur = ''; }
+      else cur += c;
+    }
+    vals.push(cur.trim());
+    const obj = {};
+    headers.forEach((h, i) => obj[h] = (vals[i] || '').replace(/^"|"$/g, '').trim());
+    return obj;
+  }).filter(r => Object.values(r).some(v => v !== ''));
+}
+
+function normalizeTaskRow(row) {
+  const keys = Object.keys(row);
+  const get = (...names) => {
+    for (const n of names) {
+      const k = keys.find(k => k.toLowerCase().replace(/\s|_/g,'') === n.toLowerCase().replace(/\s|_/g,''));
+      if (k && row[k]) return row[k];
+    }
+    return '';
+  };
+  return {
+    taskName: get('TaskName','Task Name','task') || 'Untitled Task',
+    date: get('Date','date'),
+    topic: get('Topic','topic'),
+    keyword: get('Keyword','keyword','keywords'),
+    docLink: get('DocLink','Doc Link','link','DocLinks','Doc Links'),
+    wordCount: parseInt(get('WordCount','Word Count','words','wordcount')) || 0,
+    plag: parseFloat(get('Plag%','Plag %','plagiarism','PlagPercent','plag')) || null,
+    ai: parseFloat(get('AI%','AI %','ai','AIPercent','aipercent')) || null,
+    status: get('TaskStatus','Task Status','status','Status'),
+  };
+}
+
+function normalizeGoalRow(row) {
+  const keys = Object.keys(row);
+  const get = (...names) => {
+    for (const n of names) {
+      const k = keys.find(k => k.toLowerCase().replace(/\s|_/g,'') === n.toLowerCase().replace(/\s|_/g,''));
+      if (k && row[k]) return row[k];
+    }
+    return '';
+  };
+  return {
+    weekDate: get('WeekStartDate','Week Start Date','week','weekstart','WeekDate'),
+    goalName: get('GoalName','Goal Name','goal'),
+    category: get('Category','category'),
+    areasToImprove: get('AreastoImprove','Areas to Improve','areastoimprove','AreaToImprove'),
+    completionStatus: get('CompletionStatus','Completion Status','status','completionstatus'),
+    improvementAreas: get('ImprovementAreas','Improvement Areas','improvementarea','improvement'),
+  };
+}
+
+function isDone(status) {
+  return DONE_STATUSES.includes((status || '').toLowerCase().trim());
+}
+
+function parseDate(str) {
+  if (!str) return null;
+  const d = new Date(str);
+  if (!isNaN(d)) return d;
+  // Try DD/MM/YYYY
+  const parts = str.split('/');
+  if (parts.length === 3) {
+    return new Date(`${parts[2]}-${parts[1].padStart(2,'0')}-${parts[0].padStart(2,'0')}`);
+  }
+  return null;
+}
+
+function getMonthKey(dateStr) {
+  const d = parseDate(dateStr);
+  if (!d) return null;
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+}
+
+function getMonthLabel(key) {
+  if (!key) return '';
+  const [y, m] = key.split('-');
+  const date = new Date(parseInt(y), parseInt(m)-1, 1);
+  return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+}
+
+function isThisWeek(dateStr) {
+  const d = parseDate(dateStr);
+  if (!d) return false;
+  const now = new Date();
+  const start = new Date(now); start.setDate(now.getDate() - now.getDay());
+  start.setHours(0,0,0,0);
+  const end = new Date(start); end.setDate(start.getDate() + 6); end.setHours(23,59,59,999);
+  return d >= start && d <= end;
+}
+
+function isThisMonth(dateStr) {
+  const d = parseDate(dateStr);
+  if (!d) return false;
+  const now = new Date();
+  return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+}
+
+function filterTasks(tasks, period, monthKey) {
+  if (monthKey) return tasks.filter(t => getMonthKey(t.date) === monthKey);
+  if (period === 'week') return tasks.filter(t => isThisWeek(t.date));
+  if (period === 'month') return tasks.filter(t => isThisMonth(t.date));
+  return tasks;
+}
+
+function filterGoals(goals, period, monthKey) {
+  if (monthKey) return goals.filter(g => getMonthKey(g.weekDate) === monthKey);
+  if (period === 'week') return goals.filter(g => isThisWeek(g.weekDate));
+  if (period === 'month') return goals.filter(g => isThisMonth(g.weekDate));
+  return goals;
+}
+
+async function fetchTab(tab) {
+  try {
+    const res = await fetch(csvUrl(tab));
+    if (!res.ok) return [];
+    const text = await res.text();
+    return parseCSV(text);
+  } catch { return []; }
+}
+
+async function loadAllData() {
+  const overlay = document.getElementById('loadingOverlay');
+  const loadingText = document.getElementById('loadingText');
+  const btn = document.getElementById('refreshBtn');
+  overlay.classList.remove('hidden');
+  btn.classList.add('spinning');
+  document.getElementById('errorBanner').style.display = 'none';
+
+  const tabs = [];
+  for (const w of WRITERS) {
+    tabs.push({ writer: w, type: 'tasks', tab: `${w}_Tasks` });
+    tabs.push({ writer: w, type: 'goals', tab: `${w}_Goals` });
+  }
+
+  let loaded = 0;
+  const results = await Promise.allSettled(tabs.map(async t => {
+    loadingText.textContent = `Fetching ${t.tab}…`;
+    const rows = await fetchTab(t.tab);
+    loaded++;
+    loadingText.textContent = `Loaded ${loaded}/${tabs.length} sheets…`;
+    return { ...t, rows };
+  }));
+
+  allData = {};
+  for (const w of WRITERS) allData[w] = { tasks: [], goals: [] };
+
+  let hasError = false;
+  for (const r of results) {
+    if (r.status === 'fulfilled') {
+      const { writer, type, rows } = r.value;
+      if (type === 'tasks') allData[writer].tasks = rows.map(normalizeTaskRow);
+      else allData[writer].goals = rows.map(normalizeGoalRow);
+    } else { hasError = true; }
+  }
+
+  if (hasError) {
+    document.getElementById('errorBanner').style.display = 'block';
+    document.getElementById('errorBanner').textContent = '⚠️ Some sheets could not be loaded. Make sure sharing is set to "Anyone with the link."';
+  }
+
+  // Populate month dropdowns
+  populateMonthDropdowns();
+
+  document.getElementById('lastUpdated').textContent = `Last updated: ${new Date().toLocaleTimeString()}`;
+  overlay.classList.add('hidden');
+  btn.classList.remove('spinning');
+
+  renderOverview();
+  renderWriter();
+}
+
+function getAllMonthKeys() {
+  const keys = new Set();
+  for (const w of WRITERS) {
+    for (const t of allData[w].tasks) { const k = getMonthKey(t.date); if (k) keys.add(k); }
+    for (const g of allData[w].goals) { const k = getMonthKey(g.weekDate); if (k) keys.add(k); }
+  }
+  return [...keys].sort().reverse();
+}
+
+function populateMonthDropdowns() {
+  const months = getAllMonthKeys();
+  ['overviewMonth', 'writerMonth'].forEach(id => {
+    const sel = document.getElementById(id);
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">— Select Month —</option>';
+    months.forEach(k => {
+      const opt = document.createElement('option');
+      opt.value = k; opt.textContent = getMonthLabel(k);
+      sel.appendChild(opt);
+    });
+    sel.value = cur;
+  });
+}
+
+function getOverviewFiltered() {
+  const period = document.getElementById('overviewPeriod').value;
+  const month = document.getElementById('overviewMonth').value;
+  const result = {};
+  for (const w of WRITERS) result[w] = filterTasks(allData[w].tasks, period, month);
+  return result;
+}
+
+function renderOverview() {
+  const period = document.getElementById('overviewPeriod').value;
+  const month = document.getElementById('overviewMonth').value;
+  const filtered = getOverviewFiltered();
+
+  const label = month ? getMonthLabel(month) : (period === 'week' ? 'This Week' : period === 'month' ? 'This Month' : 'All Time');
+  document.getElementById('overviewPeriodLabel').textContent = label;
+
+  let totalWords = 0, totalTasks = 0, totalAssigned = 0;
+  let plagVals = [], aiVals = [];
+
+  for (const w of WRITERS) {
+    const tasks = filtered[w];
+    totalWords += tasks.reduce((s, t) => s + t.wordCount, 0);
+    totalAssigned += tasks.length;
+    totalTasks += tasks.filter(t => isDone(t.status)).length;
+    tasks.forEach(t => {
+      if (t.plag !== null) plagVals.push(t.plag);
+      if (t.ai !== null) aiVals.push(t.ai);
+    });
+  }
+
+  const rate = totalAssigned ? ((totalTasks / totalAssigned) * 100).toFixed(1) : 0;
+  const avgPlag = plagVals.length ? (plagVals.reduce((a,b)=>a+b,0)/plagVals.length).toFixed(1) : null;
+  const avgAI = aiVals.length ? (aiVals.reduce((a,b)=>a+b,0)/aiVals.length).toFixed(1) : null;
+
+  document.getElementById('overviewMetrics').innerHTML = `
+    <div class="metric-card green">
+      <div class="metric-icon">📝</div>
+      <div class="metric-label">Total Words</div>
+      <div class="metric-value">${totalWords.toLocaleString()}</div>
+      <div class="metric-sub">Across all writers</div>
+    </div>
+    <div class="metric-card blue">
+      <div class="metric-icon">✅</div>
+      <div class="metric-label">Tasks Completed</div>
+      <div class="metric-value">${totalTasks}</div>
+      <div class="metric-sub">of ${totalAssigned} total tasks</div>
+    </div>
+    <div class="metric-card gold">
+      <div class="metric-icon">📊</div>
+      <div class="metric-label">Completion Rate</div>
+      <div class="metric-value">${rate}%</div>
+      <div class="metric-sub">Team average</div>
+    </div>
+    <div class="metric-card orange">
+      <div class="metric-icon">📋</div>
+      <div class="metric-label">Avg Plagiarism %</div>
+      <div class="metric-value">${avgPlag !== null ? avgPlag + '%' : '—'}</div>
+      <div class="metric-sub">${plagVals.length ? plagVals.length + ' tasks with data' : 'No data available'}</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon">🤖</div>
+      <div class="metric-label">Avg AI %</div>
+      <div class="metric-value">${avgAI !== null ? avgAI + '%' : '—'}</div>
+      <div class="metric-sub">${aiVals.length ? aiVals.length + ' tasks with data' : 'No data available'}</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon">✍️</div>
+      <div class="metric-label">Active Writers</div>
+      <div class="metric-value">${WRITERS.filter(w => filtered[w].length > 0).length}</div>
+      <div class="metric-sub">of ${WRITERS.length} total</div>
+    </div>
+  `;
+
+  renderCharts(filtered);
+}
+
+function renderCharts(filtered) {
+  const labels = WRITERS;
+  const words = WRITERS.map(w => filtered[w].reduce((s, t) => s + t.wordCount, 0));
+  const completed = WRITERS.map(w => filtered[w].filter(t => isDone(t.status)).length);
+  const plagData = WRITERS.map(w => {
+    const vals = filtered[w].filter(t => t.plag !== null).map(t => t.plag);
+    return vals.length ? (vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1) : null;
+  });
+  const aiData = WRITERS.map(w => {
+    const vals = filtered[w].filter(t => t.ai !== null).map(t => t.ai);
+    return vals.length ? (vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1) : null;
+  });
+
+  const colors = ['#2d6a4f','#52b788','#c9a84c','#2d6a8f','#e76f51'];
+  const chartDefaults = {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { backgroundColor: '#1a1814', padding: 10, cornerRadius: 8 } },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { family: 'DM Sans', size: 12 }, color: '#5a5650' } },
+      y: { grid: { color: '#f0ede6' }, ticks: { font: { family: 'DM Sans', size: 12 }, color: '#9a9590' } }
+    }
+  };
+
+  if (compChart) compChart.destroy();
+  compChart = new Chart(document.getElementById('comparisonChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ data: words, backgroundColor: colors, borderRadius: 8, borderSkipped: false }]
+    },
+    options: { ...chartDefaults, plugins: { ...chartDefaults.plugins, tooltip: { ...chartDefaults.plugins.tooltip, callbacks: { label: ctx => ` ${ctx.raw.toLocaleString()} words` } } } }
+  });
+
+  if (tasksChartObj) tasksChartObj.destroy();
+  tasksChartObj = new Chart(document.getElementById('tasksChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ data: completed, backgroundColor: colors.map(c => c + 'cc'), borderRadius: 8, borderSkipped: false }]
+    },
+    options: { ...chartDefaults, plugins: { ...chartDefaults.plugins, tooltip: { ...chartDefaults.plugins.tooltip, callbacks: { label: ctx => ` ${ctx.raw} tasks` } } } }
+  });
+
+  if (qualityChartObj) qualityChartObj.destroy();
+  qualityChartObj = new Chart(document.getElementById('qualityChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Avg Plag %', data: plagData, backgroundColor: '#e76f5199', borderRadius: 6, borderSkipped: false },
+        { label: 'Avg AI %', data: aiData, backgroundColor: '#2d6a8f99', borderRadius: 6, borderSkipped: false }
+      ]
+    },
+    options: {
+      ...chartDefaults,
+      plugins: { legend: { display: true, labels: { font: { family: 'DM Sans', size: 12 }, color: '#5a5650' } }, tooltip: { ...chartDefaults.plugins.tooltip, callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.raw !== null ? ctx.raw + '%' : 'No data'}` } } }
+    }
+  });
+}
+
+function getCategoryClass(cat) {
+  const c = (cat || '').toLowerCase();
+  if (c.includes('clarity')) return 'cat-clarity';
+  if (c.includes('style')) return 'cat-style';
+  if (c.includes('tone')) return 'cat-tone';
+  if (c.includes('word')) return 'cat-wordchoice';
+  return 'cat-other';
+}
+
+function getGoalStatusClass(s) {
+  const v = (s || '').toLowerCase().replace(/\s/g,'');
+  if (v === 'completed') return 'completed';
+  if (v === 'inprogress') return 'inprogress';
+  return 'notstarted';
+}
+
+function getGoalStatusIcon(s) {
+  const v = (s || '').toLowerCase().replace(/\s/g,'');
+  if (v === 'completed') return '✅';
+  if (v === 'inprogress') return '🔄';
+  return '⏳';
+}
+
+function renderWriter() {
+  const writer = document.getElementById('writerSelect').value;
+  const period = document.getElementById('writerPeriod').value;
+  const month = document.getElementById('writerMonth').value;
+
+  if (!writer) {
+    document.getElementById('writerContent').innerHTML = `<div class="no-data"><div class="icon">👆</div><p>Select a writer to view their report</p></div>`;
+    return;
+  }
+
+  if (!allData[writer]) {
+    document.getElementById('writerContent').innerHTML = `<div class="no-data"><div class="icon">⚠️</div><p>No data found for ${writer}</p></div>`;
+    return;
+  }
+
+  const tasks = filterTasks(allData[writer].tasks, period, month);
+  const goals = filterGoals(allData[writer].goals, period, month);
+
+  const doneTasks = tasks.filter(t => isDone(t.status));
+  const totalWords = tasks.reduce((s, t) => s + t.wordCount, 0);
+  const contentPieces = doneTasks.length;
+  const rate = tasks.length ? ((doneTasks.length / tasks.length) * 100).toFixed(1) : 0;
+
+  const plagVals = tasks.filter(t => t.plag !== null).map(t => t.plag);
+  const aiVals = tasks.filter(t => t.ai !== null).map(t => t.ai);
+  const avgPlag = plagVals.length ? (plagVals.reduce((a,b)=>a+b,0)/plagVals.length).toFixed(1) : null;
+  const avgAI = aiVals.length ? (aiVals.reduce((a,b)=>a+b,0)/aiVals.length).toFixed(1) : null;
+
+  const label = month ? getMonthLabel(month) : (period === 'week' ? 'This Week' : period === 'month' ? 'This Month' : 'All Time');
+
+  // Tasks table rows
+  const taskRows = tasks.length ? tasks.slice(0, 50).map(t => `
+    <tr>
+      <td>${t.taskName || 'Untitled Task'}</td>
+      <td>${t.date || '—'}</td>
+      <td>${t.topic || '—'}</td>
+      <td>${t.wordCount ? t.wordCount.toLocaleString() : '—'}</td>
+      <td>${t.plag !== null ? t.plag + '%' : '—'}</td>
+      <td>${t.ai !== null ? t.ai + '%' : '—'}</td>
+      <td>${t.docLink ? `<a class="doc-link" href="${t.docLink}" target="_blank">🔗 Open</a>` : '—'}</td>
+      <td><span class="status-badge ${isDone(t.status) ? 'done' : 'pending'}">${t.status || 'Unknown'}</span></td>
+    </tr>
+  `).join('') : `<tr><td colspan="8" style="text-align:center;color:var(--ink3);padding:28px">No tasks found for this period</td></tr>`;
+
+  // Goals section
+  let goalsHTML = '';
+  if (goals.length === 0) {
+    goalsHTML = `<div class="no-data" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:20px"><div class="icon">🎯</div><p>No goal data for this period${allData[writer].goals.length === 0 ? ' — Goals sheet is empty or not yet filled' : ''}</p></div>`;
+  } else {
+    goalsHTML = `<div class="goals-grid">${goals.map(g => `
+      <div class="goal-card">
+        <div class="goal-week">📅 Week of ${g.weekDate || '—'}</div>
+        <div class="goal-name">${g.goalName || 'Unnamed Goal'}</div>
+        <span class="goal-category ${getCategoryClass(g.category)}">${g.category || 'Other'}</span><br/>
+        <span class="goal-status ${getGoalStatusClass(g.completionStatus)}">${getGoalStatusIcon(g.completionStatus)} ${g.completionStatus || 'Not Started'}</span>
+        ${g.areasToImprove ? `<div class="goal-section-label">⚠️ Areas to Improve</div><div class="goal-section-text">${g.areasToImprove}</div>` : ''}
+        ${g.improvementAreas ? `<div class="goal-section-label">💪 Writer's Progress Note</div><div class="goal-section-text">${g.improvementAreas}</div>` : (g.completionStatus && g.completionStatus.toLowerCase().replace(/\s/g,'') !== 'notstarted' ? '' : '<div class="goal-section-text" style="color:var(--ink3);font-style:italic">No progress note yet</div>')}
+      </div>
+    `).join('')}</div>`;
+  }
+
+  document.getElementById('writerContent').innerHTML = `
+    <div class="writer-profile">
+      <div class="profile-header">
+        <div class="avatar">${writer[0]}</div>
+        <div class="profile-info">
+          <h2>${writer}</h2>
+          <p>Report for: <strong>${label}</strong></p>
+        </div>
+      </div>
+
+      <div class="writer-metrics">
+        <div class="metric-card green">
+          <div class="metric-icon">📄</div>
+          <div class="metric-label">Content Pieces</div>
+          <div class="metric-value">${contentPieces}</div>
+          <div class="metric-sub">Completed tasks</div>
+        </div>
+        <div class="metric-card blue">
+          <div class="metric-icon">📝</div>
+          <div class="metric-label">Total Words</div>
+          <div class="metric-value">${totalWords.toLocaleString()}</div>
+          <div class="metric-sub">Across ${tasks.length} tasks</div>
+        </div>
+        <div class="metric-card gold">
+          <div class="metric-icon">📊</div>
+          <div class="metric-label">Completion Rate</div>
+          <div class="metric-value">${rate}%</div>
+          <div class="metric-sub">${doneTasks.length} of ${tasks.length} tasks</div>
+        </div>
+        <div class="metric-card orange">
+          <div class="metric-icon">📋</div>
+          <div class="metric-label">Avg Plag %</div>
+          <div class="metric-value">${avgPlag !== null ? avgPlag + '%' : '—'}</div>
+          <div class="metric-sub">${plagVals.length ? plagVals.length + ' tasks' : 'No data'}</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon">🤖</div>
+          <div class="metric-label">Avg AI %</div>
+          <div class="metric-value">${avgAI !== null ? avgAI + '%' : '—'}</div>
+          <div class="metric-sub">${aiVals.length ? aiVals.length + ' tasks' : 'No data'}</div>
+        </div>
+      </div>
+
+      <div class="section-title">🎯 Weekly Goals <span>${label}</span></div>
+      ${goalsHTML}
+
+      <div class="section-title">📋 Task Details <span>${tasks.length} tasks</span></div>
+      <div class="table-card">
+        <div class="table-header">
+          <h3>All Tasks</h3>
+          <span class="table-count">${tasks.length} records</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Task Name</th><th>Date</th><th>Topic</th><th>Words</th><th>Plag %</th><th>AI %</th><th>Doc</th><th>Status</th></tr></thead>
+            <tbody>${taskRows}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-overview').style.display = tab === 'overview' ? '' : 'none';
+  document.getElementById('tab-writer').style.display = tab === 'writer' ? '' : 'none';
+}
+
+loadAllData();
+</script>
+</body>
+</html>
